@@ -273,9 +273,9 @@ func TestRunSetModel_LoadsConfigAndRunsWizard(t *testing.T) {
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 		switch call {
 		case 0: // provider
-			*(response.(*int)) = 0 // OpenAI
+			*response.(*int) = 0 // OpenAI
 		case 1: // model
-			*(response.(*int)) = 0
+			*response.(*int) = 0
 		}
 		call++
 		return nil
@@ -325,7 +325,7 @@ func TestPickModel_SelectModelError(t *testing.T) {
 	call := 0
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 		if call == 0 {
-			*(response.(*int)) = 0 // company select
+			*response.(*int) = 0 // company select
 			call++
 			return nil
 		}
@@ -423,7 +423,7 @@ func TestEnsureAPIKey_LocalProvider(t *testing.T) {
 func TestPickProvider_Local(t *testing.T) {
 	stubWizardHooks(t)
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-		*(response.(*int)) = 2 // Local
+		*response.(*int) = 2 // Local
 		return nil
 	}
 
@@ -449,7 +449,7 @@ func TestPickModel_LocalProvider(t *testing.T) {
 		}, nil
 	}
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-		*(response.(*int)) = 1
+		*response.(*int) = 1
 		return nil
 	}
 

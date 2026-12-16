@@ -155,11 +155,11 @@ func TestRunDoctor_MissingAPIKeyRunsWizard(t *testing.T) {
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 		switch call {
 		case 0: // provider
-			*(response.(*int)) = 0 // OpenAI
+			*response.(*int) = 0 // OpenAI
 		case 1: // API key prompt (since it's missing)
-			*(response.(*string)) = "sk-wizard-key"
+			*response.(*string) = "sk-wizard-key"
 		case 2: // model
-			*(response.(*int)) = 0
+			*response.(*int) = 0
 		}
 		call++
 		return nil
@@ -307,11 +307,11 @@ func TestRunDoctor_LocalProviderNoBaseURL(t *testing.T) {
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 		switch call {
 		case 0: // provider
-			*(response.(*int)) = 0 // OpenAI
+			*response.(*int) = 0 // OpenAI
 		case 1: // API key prompt
-			*(response.(*string)) = "sk-wizard-key"
+			*response.(*string) = "sk-wizard-key"
 		case 2: // model
-			*(response.(*int)) = 0
+			*response.(*int) = 0
 		}
 		call++
 		return nil

@@ -19,6 +19,8 @@ func stubWizardHooks(t *testing.T) {
 	origFetchAI := wizardFetchOpenAIModels
 	origFetchOR := wizardFetchORModels
 	origFetchLocal := wizardFetchLocalModels
+	origFetchCopilot := wizardFetchCopilot
+	origCopilotToken := wizardCopilotToken
 	origSave := wizardSaveConfig
 
 	t.Cleanup(func() {
@@ -26,6 +28,8 @@ func stubWizardHooks(t *testing.T) {
 		wizardFetchOpenAIModels = origFetchAI
 		wizardFetchORModels = origFetchOR
 		wizardFetchLocalModels = origFetchLocal
+		wizardFetchCopilot = origFetchCopilot
+		wizardCopilotToken = origCopilotToken
 		wizardSaveConfig = origSave
 	})
 }
@@ -93,7 +97,7 @@ func TestPickProvider(t *testing.T) {
 				if tt.wantErr {
 					return errors.New("select failed")
 				}
-				*(response.(*int)) = tt.idx
+				*response.(*int) = tt.idx
 				return nil
 			}
 
@@ -124,7 +128,7 @@ func TestPickProviderDefaultsToConfiguredProvider(t *testing.T) {
 		if selectPrompt.Default != providerLabelOpenRouter {
 			t.Fatalf("provider default = %v, want OpenRouter", selectPrompt.Default)
 		}
-		*(response.(*int)) = 1
+		*response.(*int) = 1
 		return nil
 	}
 
@@ -144,7 +148,7 @@ func TestPromptAPIKey(t *testing.T) {
 			if _, ok := p.(*survey.Password); !ok {
 				t.Fatalf("prompt type = %T, want *survey.Password", p)
 			}
-			*(response.(*string)) = "sk-test-key"
+			*response.(*string) = "sk-test-key"
 			return nil
 		}
 
@@ -182,11 +186,11 @@ func TestPromptModelParametersUsesSelectMenus(t *testing.T) {
 		}
 		switch call {
 		case 0:
-			*(response.(*int)) = 2 // reasoning effort
+			*response.(*int) = 2 // reasoning effort
 		case 1:
-			*(response.(*int)) = 4 // high
+			*response.(*int) = 4 // high
 		case 2:
-			*(response.(*int)) = 0 // done
+			*response.(*int) = 0 // done
 		default:
 			t.Fatalf("unexpected prompt %d", call)
 		}
@@ -220,7 +224,7 @@ func TestPromptModelParametersCanKeepOrClearCurrentValues(t *testing.T) {
 				if _, ok := p.(*survey.Select); !ok {
 					t.Fatalf("prompt type = %T, want *survey.Select", p)
 				}
-				*(response.(*int)) = tt.choice
+				*response.(*int) = tt.choice
 				return nil
 			}
 
@@ -238,7 +242,7 @@ func TestPromptModelParametersCanKeepOrClearCurrentValues(t *testing.T) {
 func TestPromptModelParametersFiltersInvalidParamsOnFamilySwitch(t *testing.T) {
 	stubWizardHooks(t)
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-		*(response.(*int)) = 0 // done immediately
+		*response.(*int) = 0 // done immediately
 		return nil
 	}
 
@@ -353,7 +357,7 @@ func TestEnsureAPIKey_MissingKeyPromptsAndSets(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			stubWizardHooks(t)
 			wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-				*(response.(*string)) = "sk-new-key"
+				*response.(*string) = "sk-new-key"
 				return nil
 			}
 
@@ -397,7 +401,7 @@ func TestPickModel_SuccessPaths(t *testing.T) {
 			}, nil
 		}
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-			*(response.(*int)) = 1
+			*response.(*int) = 1
 			return nil
 		}
 
@@ -454,7 +458,7 @@ func TestPickModel_SuccessPaths(t *testing.T) {
 			}, nil
 		}
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-			*(response.(*int)) = 0
+			*response.(*int) = 0
 			return nil
 		}
 
@@ -480,7 +484,7 @@ func TestPromptLocalBaseURL(t *testing.T) {
 			if inp.Default != "http://localhost:11434/api/generate" {
 				t.Fatalf("default = %q", inp.Default)
 			}
-			*(response.(*string)) = inp.Default
+			*response.(*string) = inp.Default
 			return nil
 		}
 
@@ -496,7 +500,7 @@ func TestPromptLocalBaseURL(t *testing.T) {
 	t.Run("custom url", func(t *testing.T) {
 		stubWizardHooks(t)
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
-			*(response.(*string)) = "http://myhost:11434/api/generate"
+			*response.(*string) = "http://myhost:11434/api/generate"
 			return nil
 		}
 
@@ -532,11 +536,11 @@ func TestRunModelWizard(t *testing.T) {
 				if _, ok := p.(*survey.Select); !ok {
 					t.Fatalf("first prompt type = %T", p)
 				}
-				*(response.(*int)) = 0 // OpenAI
+				*response.(*int) = 0 // OpenAI
 			case 1: // model
-				*(response.(*int)) = 0
+				*response.(*int) = 0
 			case 2: // parameters
-				*(response.(*int)) = 0 // done; use provider defaults
+				*response.(*int) = 0 // done; use provider defaults
 			default:
 				t.Fatalf("unexpected extra prompt call %d", call)
 			}
@@ -590,7 +594,7 @@ func TestRunModelWizard(t *testing.T) {
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 			switch call {
 			case 0: // provider
-				*(response.(*int)) = 0 // OpenAI
+				*response.(*int) = 0 // OpenAI
 			case 1: // API key prompt
 				return errors.New("key prompt failed")
 			}
@@ -614,7 +618,7 @@ func TestRunModelWizard(t *testing.T) {
 		call := 0
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 			if call == 0 {
-				*(response.(*int)) = 0 // OpenAI
+				*response.(*int) = 0 // OpenAI
 			}
 			call++
 			return nil
@@ -640,13 +644,13 @@ func TestRunModelWizard(t *testing.T) {
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 			switch call {
 			case 0: // provider
-				*(response.(*int)) = 1 // OpenRouter
+				*response.(*int) = 1 // OpenRouter
 			case 1: // API key (since it's missing)
-				*(response.(*string)) = "sk-new-or-key"
+				*response.(*string) = "sk-new-or-key"
 			case 2: // company select
-				*(response.(*int)) = 0
+				*response.(*int) = 0
 			case 3: // model select
-				*(response.(*int)) = 0
+				*response.(*int) = 0
 			}
 			call++
 			return nil
@@ -684,16 +688,16 @@ func TestRunModelWizard(t *testing.T) {
 		wizardAskOne = func(p survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 			switch call {
 			case 0: // provider
-				*(response.(*int)) = 2 // Local
+				*response.(*int) = 2 // Local
 			case 1: // base URL prompt
 				if _, ok := p.(*survey.Input); !ok {
 					t.Fatalf("call 1 prompt type = %T, want *survey.Input", p)
 				}
-				*(response.(*string)) = "http://remotehost:11434/api/generate"
+				*response.(*string) = "http://remotehost:11434/api/generate"
 			case 2: // model
-				*(response.(*int)) = 0
+				*response.(*int) = 0
 			case 3: // parameters
-				*(response.(*int)) = 0 // done; use provider defaults
+				*response.(*int) = 0 // done; use provider defaults
 			default:
 				t.Fatalf("unexpected prompt call %d", call)
 			}
@@ -735,7 +739,7 @@ func TestRunModelWizard(t *testing.T) {
 		call := 0
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 			if call == 0 {
-				*(response.(*int)) = 2 // Local
+				*response.(*int) = 2 // Local
 				call++
 				return nil
 			}
@@ -758,11 +762,11 @@ func TestRunModelWizard(t *testing.T) {
 		wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 			switch call {
 			case 0:
-				*(response.(*int)) = 0 // OpenAI
+				*response.(*int) = 0 // OpenAI
 			case 1:
-				*(response.(*int)) = 0 // model
+				*response.(*int) = 0 // model
 			case 2:
-				*(response.(*int)) = 0 // parameters: done
+				*response.(*int) = 0 // parameters: done
 			default:
 				t.Fatalf("unexpected prompt call %d", call)
 			}
@@ -794,15 +798,15 @@ func TestRunModelWizardForLevelHighWithParameters(t *testing.T) {
 	wizardAskOne = func(_ survey.Prompt, response interface{}, _ ...survey.AskOpt) error {
 		switch call {
 		case 0:
-			*(response.(*int)) = 0 // OpenAI provider
+			*response.(*int) = 0 // OpenAI provider
 		case 1:
-			*(response.(*int)) = 0 // first model
+			*response.(*int) = 0 // first model
 		case 2:
-			*(response.(*int)) = 2 // reasoning effort
+			*response.(*int) = 2 // reasoning effort
 		case 3:
-			*(response.(*int)) = 4 // high
+			*response.(*int) = 4 // high
 		case 4:
-			*(response.(*int)) = 0 // done
+			*response.(*int) = 0 // done
 		default:
 			t.Fatalf("unexpected prompt %d", call)
 		}
@@ -845,13 +849,13 @@ func TestRunModelWizardForLevelReusesInheritedProviderKey(t *testing.T) {
 			if providerPrompt.Default != providerLabelOpenRouter {
 				t.Fatalf("provider default = %v, want OpenRouter", providerPrompt.Default)
 			}
-			*(response.(*int)) = 1 // inherited OpenRouter provider
+			*response.(*int) = 1 // inherited OpenRouter provider
 		case 1:
-			*(response.(*int)) = 0 // company
+			*response.(*int) = 0 // company
 		case 2:
-			*(response.(*int)) = 0 // model
+			*response.(*int) = 0 // model
 		case 3:
-			*(response.(*int)) = 0 // parameters: done
+			*response.(*int) = 0 // parameters: done
 		default:
 			t.Fatalf("unexpected prompt %d", call)
 		}
@@ -876,5 +880,24 @@ func TestRunModelWizardForLevelReusesInheritedProviderKey(t *testing.T) {
 	cfg.Provider.OpenRouter.APIKey = "sk-existing"
 	if err := RunModelWizardForLevel(cfg, config.ModelLevelLight); err != nil {
 		t.Fatalf("RunModelWizardForLevel() error = %v", err)
+	}
+}
+
+func TestPickModel_CopilotRejectsUntrustedEndpointWithoutKey(t *testing.T) {
+	stubWizardHooks(t)
+	wizardFetchCopilot = func(_, _ string) ([]llm.ModelInfo, error) {
+		t.Fatal("wizardFetchCopilot must not be called for an untrusted endpoint without explicit key")
+		return nil, nil
+	}
+
+	cfg := config.DefaultConfig()
+	cfg.Provider.Copilot.BaseURL = "http://gateway.example.com"
+	cfg.Provider.Copilot.APIKey = ""
+
+	if err := ensureAPIKey(cfg, config.ProviderCopilot); err == nil || !strings.Contains(err.Error(), "llm_key") {
+		t.Fatalf("ensureAPIKey() err = %v, want explicit llm_key error", err)
+	}
+	if _, err := pickModel(cfg, config.ProviderCopilot); err == nil || !strings.Contains(err.Error(), "llm_key") {
+		t.Fatalf("pickModel() err = %v, want explicit llm_key error", err)
 	}
 }
