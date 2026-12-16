@@ -55,7 +55,8 @@ func runDoctor(_ *cobra.Command, _ []string) error {
 	printCheck("Config file", true, configPath)
 
 	// Check 2: API key for current provider
-	if cfg.Provider.Default == config.ProviderLocal {
+	switch cfg.Provider.Default {
+	case config.ProviderLocal:
 		baseURL := cfg.Provider.Local.BaseURL
 		if baseURL != "" {
 			printCheck("Local server", true, fmt.Sprintf("URL: %s", baseURL))
@@ -67,14 +68,16 @@ func runDoctor(_ *cobra.Command, _ []string) error {
 				return err
 			}
 		}
-	} else if cfg.Provider.Default == config.ProviderCopilot {
-		if _, err := llm.CopilotToken(cfg); err != nil {
+	case config.ProviderCopilot:
+		if cfg.Provider.Copilot.APIKey != "" {
+			printCheck("API key", true, fmt.Sprintf("%s (%s)", cfg.Provider.Default, maskKey(cfg.Provider.Copilot.APIKey)))
+		} else if _, err := llm.CopilotToken(cfg); err != nil {
 			allPassed = false
 			printCheck("GitHub login", false, err.Error())
 		} else {
 			printCheck("GitHub login", true, "copilot")
 		}
-	} else {
+	default:
 		var apiKey string
 		switch cfg.Provider.Default {
 		case config.ProviderOpenAI:

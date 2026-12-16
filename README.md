@@ -403,7 +403,7 @@ Notes:
 - `llm_key` and `llm_url` read and write the key/URL for whichever provider is currently selected
 - `ai config get llm_key` returns a masked value
 - `allowlist_prefixes` exists in config but is currently edited directly in `config.toml`
-- The `copilot` provider uses your GitHub Copilot license through the [GitHub CLI](https://cli.github.com/) login (`gh auth login`), so no `llm_key` is needed. The token is read from `gh auth token` when needed and is not stored in `config.toml`.
+- The `copilot` provider uses your GitHub Copilot license through the [GitHub CLI](https://cli.github.com/) login (`gh auth login --hostname github.com`), so no `llm_key` is needed for trusted HTTPS Copilot endpoints. The token is read from `gh auth token --hostname github.com` when needed and is not stored in `config.toml`. Custom endpoints require an explicit `llm_key`.
 
 ### Model tiers and parameters
 

@@ -81,20 +81,23 @@ func runStatus(_ *cobra.Command, _ []string) error {
 	shellInfo := shell.Detect()
 	fmt.Printf("Shell:    %s  (%s)\n", shellInfo.Shell, shellInfo.Version)
 
-	if cfg.Provider.Default == config.ProviderLocal {
+	switch cfg.Provider.Default {
+	case config.ProviderLocal:
 		fmt.Printf("Base URL: %s\n", cfg.Provider.Local.BaseURL)
 		if cfg.Provider.Local.APIKey != "" {
 			fmt.Printf("API Key:  %s\n", color.GreenString(maskKey(cfg.Provider.Local.APIKey)))
 		} else {
 			fmt.Printf("API Key:  %s\n", color.YellowString("not set (optional for local)"))
 		}
-	} else if cfg.Provider.Default == config.ProviderCopilot {
-		if _, err := llm.CopilotToken(cfg); err != nil {
-			fmt.Printf("GitHub:   %s\n", color.RedString("not logged in (run: gh auth login)"))
+	case config.ProviderCopilot:
+		if cfg.Provider.Copilot.APIKey != "" {
+			fmt.Printf("API Key:  %s\n", color.GreenString(maskKey(cfg.Provider.Copilot.APIKey)))
+		} else if _, err := llm.CopilotToken(cfg); err != nil {
+			fmt.Printf("GitHub:   %s\n", color.RedString(err.Error()))
 		} else {
 			fmt.Printf("GitHub:   %s\n", color.GreenString("logged in"))
 		}
-	} else {
+	default:
 		var apiKey string
 		switch cfg.Provider.Default {
 		case config.ProviderOpenAI:

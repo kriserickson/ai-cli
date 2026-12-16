@@ -9,8 +9,22 @@ import (
 	"github.com/kriserickson/ai-cli/internal/config"
 )
 
+func stubGHAuthToken(t *testing.T, fn func(hostname string) ([]byte, error)) {
+	t.Helper()
+	orig := ghAuthToken
+	ghAuthToken = fn
+	t.Cleanup(func() {
+		ghAuthToken = orig
+	})
+}
+
 func TestCopilotToken_ConfiguredKeyWins(t *testing.T) {
+	stubGHAuthToken(t, func(string) ([]byte, error) {
+		t.Fatal("ghAuthToken should not be called when APIKey is configured")
+		return nil, nil
+	})
 	cfg := config.DefaultConfig()
+	cfg.Provider.Copilot.BaseURL = "http://custom-gateway.local"
 	cfg.Provider.Copilot.APIKey = "gho_configured"
 
 	token, err := CopilotToken(cfg)
@@ -27,8 +41,102 @@ func TestCopilotToken_NoGitHubCLI(t *testing.T) {
 	cfg := config.DefaultConfig()
 
 	_, err := CopilotToken(cfg)
-	if err == nil || !strings.Contains(err.Error(), "gh auth login") {
-		t.Fatalf("err = %v, want hint to run gh auth login", err)
+	if err == nil || !strings.Contains(err.Error(), "gh auth login --hostname github.com") {
+		t.Fatalf("err = %v, want hint to run gh auth login --hostname github.com", err)
+	}
+}
+
+func TestCopilotToken_SelectsGitHubComExplicitly(t *testing.T) {
+	t.Setenv("GH_HOST", "ghe.internal.example")
+
+	trustedURLs := []string{
+		"https://api.githubcopilot.com",
+		"https://api.githubcopilot.com/",
+		"https://api.githubcopilot.com:443",
+		"https://API.GITHUBCOPILOT.COM",
+		"https://api.individual.githubcopilot.com",
+		"https://api.business.githubcopilot.com",
+		"https://api.enterprise.githubcopilot.com",
+	}
+
+	for _, baseURL := range trustedURLs {
+		t.Run(baseURL, func(t *testing.T) {
+			var gotHost string
+			stubGHAuthToken(t, func(hostname string) ([]byte, error) {
+				gotHost = hostname
+				return []byte("gho_public_token\n"), nil
+			})
+
+			cfg := config.DefaultConfig()
+			cfg.Provider.Copilot.BaseURL = baseURL
+
+			token, err := CopilotToken(cfg)
+			if err != nil {
+				t.Fatalf("CopilotToken(%q) error: %v", baseURL, err)
+			}
+			if gotHost != "github.com" {
+				t.Errorf("gh hostname = %q, want github.com", gotHost)
+			}
+			if token != "gho_public_token" {
+				t.Errorf("token = %q, want gho_public_token", token)
+			}
+		})
+	}
+}
+
+func TestCopilotToken_RejectsUntrustedEndpointsWithoutExplicitKey(t *testing.T) {
+	untrustedURLs := []string{
+		"",
+		"http://api.githubcopilot.com",
+		"https://gateway.example.com",
+		"http://localhost:8080",
+		"https://api.githubcopilot.com:8443",
+		"https://user@api.githubcopilot.com",
+		"https://api.githubcopilot.com@evil.example",
+		"https://api.githubcopilot.com.evil.example",
+		"https://api.githubcopilot.com/proxy",
+		"https://api.githubcopilot.com?foo=bar",
+		"https://api.githubcopilot.com#frag",
+	}
+
+	for _, baseURL := range untrustedURLs {
+		t.Run(baseURL, func(t *testing.T) {
+			stubGHAuthToken(t, func(string) ([]byte, error) {
+				t.Fatalf("ghAuthToken must not be called for untrusted endpoint %q", baseURL)
+				return nil, nil
+			})
+
+			cfg := config.DefaultConfig()
+			cfg.Provider.Copilot.BaseURL = baseURL
+			cfg.Provider.Copilot.APIKey = ""
+
+			_, err := CopilotToken(cfg)
+			if err == nil || !strings.Contains(err.Error(), "llm_key") {
+				t.Fatalf("CopilotToken(%q) err = %v, want explicit llm_key error", baseURL, err)
+			}
+		})
+	}
+}
+
+func TestNewClient_CopilotRejectsUntrustedEndpointWithoutKey(t *testing.T) {
+	stubGHAuthToken(t, func(string) ([]byte, error) {
+		t.Fatal("ghAuthToken must not be called for custom HTTP server")
+		return nil, nil
+	})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		t.Fatal("untrusted server should not be contacted")
+	}))
+	defer server.Close()
+
+	cfg := config.DefaultConfig()
+	cfg.Provider.Default = config.ProviderCopilot
+	cfg.Provider.Model = "gpt-4.1"
+	cfg.Provider.Copilot.BaseURL = server.URL
+	cfg.Provider.Copilot.APIKey = ""
+
+	_, err := NewClient(cfg, nil, "")
+	if err == nil || !strings.Contains(err.Error(), "llm_key") {
+		t.Fatalf("NewClient() err = %v, want explicit llm_key error", err)
 	}
 }
 
@@ -59,11 +167,15 @@ func TestNewClient_CopilotProvider(t *testing.T) {
 	}
 }
 
-func TestFetchCopilotModels_OnlyPickerModels(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func TestFetchCopilotModels_FiltersPickerAndChatCompletions(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"data":[
-			{"id":"gpt-4.1","name":"GPT-4.1","vendor":"Azure OpenAI","model_picker_enabled":true},
-			{"id":"text-embedding-3-small","name":"Embedding","vendor":"Azure OpenAI","model_picker_enabled":false}
+			{"id":"gpt-4.1","name":"GPT-4.1","vendor":"Azure OpenAI","model_picker_enabled":true,"supported_endpoints":["/chat/completions","/responses"]},
+			{"id":"gpt-4o-legacy","name":"GPT-4o","vendor":"Azure OpenAI","model_picker_enabled":true},
+			{"id":"grok-4.5","name":"Grok 4.5","vendor":"xAI","model_picker_enabled":true,"supported_endpoints":["/responses"]},
+			{"id":"claude-messages-only","name":"Claude","vendor":"Anthropic","model_picker_enabled":true,"supported_endpoints":["/v1/messages"]},
+			{"id":"empty-endpoints","name":"Empty","vendor":"OpenAI","model_picker_enabled":true,"supported_endpoints":[]},
+			{"id":"text-embedding-3-small","name":"Embedding","vendor":"Azure OpenAI","model_picker_enabled":false,"supported_endpoints":["/chat/completions"]}
 		]}`))
 	}))
 	defer server.Close()
@@ -72,7 +184,7 @@ func TestFetchCopilotModels_OnlyPickerModels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FetchCopilotModels error: %v", err)
 	}
-	if len(models) != 1 || models[0].ID != "gpt-4.1" {
-		t.Errorf("models = %+v, want only gpt-4.1", models)
+	if len(models) != 2 || models[0].ID != "gpt-4.1" || models[1].ID != "gpt-4o-legacy" {
+		t.Errorf("models = %+v, want [gpt-4.1 gpt-4o-legacy]", models)
 	}
 }
